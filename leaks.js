@@ -10,16 +10,12 @@ const LEAK_CODE = "31-34-78";
 /* Wann das Leak erscheint: Jahr, Monat, Tag, Stunde, Minute (deutsche Zeit) */
 const LEAK_ZEIT = { jahr: 2026, monat: 12, tag: 18, stunde: 2, minute: 0 };
 
-/* Was abgespielt wird, wenn die Zeit vorbei ist. Nimm EINE der Möglichkeiten:
-
-   1) YouTube-Video:  nur die ID eintragen. Beispiel: bei
-      https://www.youtube.com/watch?v=abc123XYZ00  ist die ID  abc123XYZ00
-      (bei Shorts: https://www.youtube.com/shorts/abc123XYZ00 genauso)
-   2) Eigene Videodatei: lade sie zu GitHub hoch und trage den Dateinamen
-      bei LEAK_VIDEO_DATEI ein, z. B. "leak.mp4"
-   Lass beides leer, dann steht nur der Text "Das Leak ist da!". */
+/* Das Video, das abgespielt wird. Die Datei muss im selben GitHub-Ordner
+   liegen wie diese Datei und genau so heißen. Es wird im Vollbild gespielt.
+   (Alternativ kannst du bei LEAK_YOUTUBE_ID eine YouTube-ID eintragen, dann
+   LEAK_VIDEO_DATEI leer lassen.) */
+const LEAK_VIDEO_DATEI = "TRANSMISSION_001_morse.mp4";
 const LEAK_YOUTUBE_ID = "";
-const LEAK_VIDEO_DATEI = "";
 
 /* ===================================================================== */
 
@@ -78,6 +74,84 @@ function tick() {
     el("cd-seconds").textContent = zwei(s % 60);
 }
 
+let overlay = null, overlayVideo = null;
+
+function schliessen() {
+    if (!overlay) return;
+    if (overlayVideo && overlayVideo.pause) overlayVideo.pause();
+    overlay.remove();
+    overlay = null;
+    overlayVideo = null;
+    document.body.classList.remove("leak-open");
+    document.removeEventListener("keydown", beiTaste);
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+
+function beiTaste(event) { if (event.key === "Escape") schliessen(); }
+
+/* Spielt das Video im Vollbild ab, oben rechts ist ein Kreuz zum Schließen */
+function spieleVoll() {
+    if (overlay || (!LEAK_VIDEO_DATEI && !LEAK_YOUTUBE_ID)) return;
+    const en = localStorage.getItem("banana-language") === "en";
+
+    overlay = document.createElement("div");
+    overlay.className = "leak-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+
+    const kreuz = document.createElement("button");
+    kreuz.type = "button";
+    kreuz.className = "leak-close";
+    kreuz.setAttribute("aria-label", en ? "Close" : "Schließen");
+    kreuz.textContent = "\u2715";
+    kreuz.addEventListener("click", schliessen);
+
+    if (LEAK_VIDEO_DATEI) {
+        const video = document.createElement("video");
+        video.src = LEAK_VIDEO_DATEI;
+        video.controls = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.className = "leak-fullvideo";
+        overlayVideo = video;
+        overlay.append(video, kreuz);
+
+        /* Ton-Autoplay kann der Browser blockieren: dann großen Play-Knopf zeigen */
+        const start = video.play();
+        if (start && start.catch) {
+            start.catch(() => {
+                if (!overlay || overlayVideo !== video) return;   /* inzwischen geschlossen */
+                const knopf = document.createElement("button");
+                knopf.type = "button";
+                knopf.className = "leak-bigplay";
+                knopf.setAttribute("aria-label", en ? "Play" : "Abspielen");
+                knopf.addEventListener("click", () => { knopf.remove(); video.play().catch(() => {}); });
+                overlay.append(knopf);
+            });
+        }
+        video.addEventListener("ended", () => { /* am Ende bleibt das Bild stehen, Kreuz zum Schließen */ });
+    } else {
+        const frame = document.createElement("iframe");
+        frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(LEAK_YOUTUBE_ID) + "?autoplay=1&rel=0";
+        frame.title = "Leak";
+        frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        frame.allowFullscreen = true;
+        frame.className = "leak-fullvideo";
+        overlay.append(frame, kreuz);
+    }
+
+    document.body.append(overlay);
+    document.body.classList.add("leak-open");
+    document.addEventListener("keydown", beiTaste);
+    kreuz.focus();
+
+    /* Echtes Browser-Vollbild, falls erlaubt (sonst deckt das Overlay trotzdem alles ab) */
+    if (overlay.requestFullscreen) overlay.requestFullscreen().catch(() => {});
+}
+
+/* Wenn der Nutzer das Browser-Vollbild mit Esc verlässt, auch das Overlay schließen */
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && overlay) schliessen(); });
+
 function zeigeLeak() {
     if (revealed) return;
     revealed = true;
@@ -88,21 +162,16 @@ function zeigeLeak() {
     const player = el("leak-player");
     player.replaceChildren();
 
-    if (LEAK_YOUTUBE_ID) {
-        const frame = document.createElement("iframe");
-        frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(LEAK_YOUTUBE_ID) + "?autoplay=1&rel=0";
-        frame.title = "Leak";
-        frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-        frame.allowFullscreen = true;
-        player.append(frame);
-    } else if (LEAK_VIDEO_DATEI) {
-        const video = document.createElement("video");
-        video.src = LEAK_VIDEO_DATEI;
-        video.controls = true;
-        video.autoplay = true;
-        video.playsInline = true;
-        player.append(video);
-        video.play().catch(() => {});   /* falls der Browser Autoplay mit Ton blockt, bleibt der Play-Knopf */
+    if (LEAK_VIDEO_DATEI || LEAK_YOUTUBE_ID) {
+        const en = localStorage.getItem("banana-language") === "en";
+        const nochmal = document.createElement("button");
+        nochmal.type = "button";
+        nochmal.className = "button primary";
+        nochmal.textContent = en ? "Play again" : "Nochmal abspielen";
+        nochmal.addEventListener("click", spieleVoll);
+        player.append(nochmal);
+        player.classList.add("leak-again");
+        spieleVoll();
     } else {
         player.hidden = true;
     }
