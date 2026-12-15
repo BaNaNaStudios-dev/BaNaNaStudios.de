@@ -1,7 +1,28 @@
-/* =========================
-   BANANA STUDIOS
-   JAVASCRIPT
-========================= */
+
+(function () {
+    const style = document.createElement("style");
+    style.textContent =
+        ".header { padding-left: 4%; padding-right: 4%; }" +
+        ".logo, .navigation a { white-space: nowrap; }" +
+        ".navigation { gap: 18px; }" +
+        "@media (max-width: 1250px) {" +
+        " .header { height: auto; padding-top: 16px; padding-bottom: 16px; flex-direction: column; gap: 12px; }" +
+        " .navigation { flex-wrap: wrap; justify-content: center; }" +
+        " .header-tools { margin-left: 0; flex-wrap: wrap; justify-content: center; max-width: 100%; } }";
+    document.head.append(style);
+})();
+
+/* Winter-Deko laden (zum Ausschalten: in winter.js WINTER_AN auf false setzen) */
+(function () {
+    const s = document.createElement("script");
+    s.src = "winter.js";
+    s.defer = true;
+    document.head.append(s);
+})();
+
+
+
+
 
 const translations = {
     en: {
